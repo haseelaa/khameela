@@ -1,10 +1,30 @@
 (() => {
 'use strict';
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
+/* progress of t through [a,b], eased */
 const span = (t, a, b) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const blend = (a, b, t) => { a = hex(a); b = hex(b); return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t))).join()})`; };
+
+const blendHex = (a, b, t) => { a = hex(a); b = hex(b); return '#' + a.map((v, i) => Math.round(mix(v, b[i], t)).toString(16).padStart(2, '0')).join(''); };
+
+/* ---------- the journey ---------- */
+const stage = $('.stage'), journey = $('.journey'), header = $('.top');
+const scenes = {};
+$$('.scene').forEach(el => scenes[el.dataset.scene] = { el, copy: el.querySelector('.copy'), enter: 0, t: 0 });
+const el = {};
+['wick','ember','pool','poolShine','warm','halo','flame','flameIn','smoke','bit','trimmer','upper','lower','match','snuffer','dipper','measure','body','dusk','glow','meltTime','meltNote','front'].forEach(i => el[i] = document.getElementById(i));
+const rigs = $$('.rig');
+
+let W = 0, H = 0, narrow = false, tops = {}, y = scrollY, target = y;
+function measure() {
+  W = document.documentElement.clientWidth; H = stage.clientHeight; narrow = W <= 760 || W < H; dpr = Math.min(narrow ? 2 : 1.5, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr;
+  for (const k in scenes) { const s = scenes[k]; tops[k] = s.el.getBoundingClientRect().top + scrollY; s.h = s.el.offsetHeight; }
+  dirty = true;
+}
 
 /* ---------- the branches ----------
    VINE is the branch of the Khameela identity: [colour, path] pairs on a 906 × 1585 sheet.
@@ -17,8 +37,7 @@ function wind(X, Y, t, w, A) {
   return [w * (A * (Math.sin(t * .85 - Y * .0062) + .45 * Math.sin(t * 1.9 - Y * .013 + X * .004)) + gust * (.8 + .2 * Math.sin(Y * .01))),
           w * A * .8 * (Math.sin(t * .7 - X * .0058 + 2) + .4 * Math.sin(t * 1.6 - X * .012 + 1))];
 }
-function paint(c, map, weight, t, A, ox, oy, alpha) {
-  c.globalAlpha = alpha;
+function paint(c, map, weight, t, A, ox, oy) {
   const pt = (x, y) => { const p = map(x, y), d = wind(p[0] + ox, p[1] + oy, t, weight(p[0], p[1]), A); return [p[0] + d[0], p[1] + d[1]]; };
   for (const { fill, seg } of vine) {
     c.beginPath(); let ly = 0;
@@ -34,158 +53,214 @@ function paint(c, map, weight, t, A, ox, oy, alpha) {
     }
     c.fillStyle = fill; c.fill();
   }
-  c.globalAlpha = 1;
 }
-/* a soft edge that travels along the branch while it grows */
-function grow(c, g, x0, y0, x1, y1, w, h) {
-  if (g >= 1) return;
-  const q = g * 1.25, l = c.createLinearGradient(x0, y0, x1, y1);
-  l.addColorStop(clamp(q - .25), '#000'); l.addColorStop(clamp(q), 'transparent');
-  c.globalCompositeOperation = 'destination-in'; c.fillStyle = l; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over';
-}
-
-const main = $('main'), hero = $('#hero'), layer = $('#vines'), art = $('#heroArt'), hc = $('#heroVines');
-const steps = [...document.querySelectorAll('.step')];
-let W = 0, HH = 0, dpr = 1, side = [], L = {};
-const fit = (cv, w, h) => { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); };
-
-function layout() {
-  const w = document.documentElement.clientWidth, H = innerHeight, bar = $('.top').offsetHeight;
-  if (w === W && Math.abs(H - L.H) < 120) return;       /* phones: the address bar comes and goes */
-  W = w; dpr = Math.min(2, devicePixelRatio || 1);
-  const phone = W <= 760;
-  /* desktop follows the 1440 × 924 frame; a phone keeps its cradle and centres it */
-  const sx = phone ? clamp(W / 390, .9, 1.7) * .66 : W / 1440;
-  const sy = phone ? sx : clamp((H - bar) / 870, .74 * sx, sx);
-  /* the wood stays inside the first screen */
-  const lift = phone ? 40 : clamp(H - bar - 62 * sx - 783 * sy, -90 * sx, 0);
-  HH = Math.round(phone ? 924 * sx + 46 : lift + 783 * sy + 62 * sx + 72);
-  L = { H, sx, sy, phone, ox: phone ? W / 2 - 720 * sx : 0, oy: lift, rx: phone ? 58 * W / 390 : 0, r: phone ? sx * .62 : sx, ry: phone ? sx * .62 : sy };
-  hero.style.setProperty('--hero', HH + 'px');
-  fit(hc, W, HH);
-  const k = (phone ? 1 : .94) * (phone ? sx * 1.12 : Math.min(sx, sy * 1.08)); L.k = k;
-  art.style.width = 380 * k + 'px'; art.style.height = 380 * k + 'px';
-  L.cx = L.ox + 720 * sx; L.cy = L.oy + 783 * sy;
-
-  layer.textContent = ''; side = [];
-  const add = (left, top, scale, show) => {
-    const cv = document.createElement('canvas'), pad = 30, cw = Math.round(show + pad), ch = Math.round(AH * scale + pad * 2);
-    cv.style.cssText = `width:${cw}px;height:${ch}px;top:${Math.round(top - pad)}px;${left ? 'left' : 'right'}:0`;
-    layer.append(cv); fit(cv, cw, ch);
-    const hide = AW * scale - show;                     /* how much of the branch stays outside the page */
-    side.push({ cv, cw, ch, left, scale, pad, hide, top, born: 0, seen: false });
-  };
-  const mt = main.getBoundingClientRect().top;
-  steps.forEach((s, i) => {
-    const r = s.getBoundingClientRect(), top = r.top - mt, artLeft = !s.classList.contains('flip');
-    if (phone) { add(i % 2 === 0, top + 6, .2 * W / 390, 84 * W / 390); add(i % 2 === 1, top + 70, .16 * W / 390, 34 * W / 390); }
-    else { add(artLeft, top - 20 * sx, .4 * sx, 205 * sx); add(!artLeft, top + r.height * .28, .37 * sx, 150 * sx); }
-  });
-  if (io) side.forEach(v => io.observe(v.cv));
-}
-
+const cv = document.getElementById('vines'), ctx = cv.getContext('2d');
 const RAD = 135.43 * Math.PI / 180, CO = Math.cos(RAD), SI = Math.sin(RAD);
-const heroLeft = (x, y) => { const a = x - AW / 2, b = -(y - AH / 2); return [L.ox + (259.1 + a * CO - b * SI) * L.sx, L.oy + (376.3 + a * SI + b * CO) * L.sy]; };
-const heroRight = (x, y) => [W + L.rx + (1489 - 1440 - x * .4842) * L.r, (y * .4842 - 129) * L.ry];
-const wLeft = X => clamp(X / (W * .55), 0, 1.15), wRight = (X, Y) => clamp(Y / (HH * .45), 0, 1.1);
-
-let heroOn = true;
-const t0 = performance.now();
-function drawHero(now, t) {
-  const c = hc.getContext('2d'), g = calm.matches ? 1 : (now - t0) / 2600, A = L.phone ? 6 : 11;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, HH);
-  paint(c, heroLeft, wLeft, t, A, 0, 0, 1);
-  c.globalCompositeOperation = 'destination-in'; c.globalAlpha = .86; c.fillRect(0, 0, W, HH); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-  grow(c, g, 0, 0, W * (L.phone ? 1 : .78), 0, W, HH);
-  paint(c, heroRight, wRight, t, A * .9, 0, 0, clamp(g * 1.4));
-  /* the wood rests on the branch, so it rides with it */
-  const s = 130 * L.k, p = wind(L.cx, L.cy, t, wLeft(L.cx), A), a = wind(L.cx - s, L.cy, t, wLeft(L.cx - s), A), b = wind(L.cx + s, L.cy, t, wLeft(L.cx + s), A);
-  const tilt = Math.atan2(b[1] - a[1], 2 * s) * .45;
-  art.style.transform = `translate(${L.cx + p[0]}px,${L.cy + p[1]}px) rotate(${tilt}rad) translate(${-175 * L.k}px,${-368 * L.k}px)`;
-  art.style.opacity = clamp(g * 2);
-}
-function drawSide(v, now, t) {
-  if (!v.born) v.born = now;
-  const c = v.cv.getContext('2d'), g = calm.matches ? 1 : (now - v.born) / 2400;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, v.cw, v.ch);
-  const map = v.left ? (x, y) => [(AW - x) * v.scale - v.hide, y * v.scale + v.pad] : (x, y) => [v.cw - (AW - x) * v.scale + v.hide, y * v.scale + v.pad];
-  const w = v.left ? X => clamp(X / (v.cw * .8), 0, 1.1) : X => clamp((v.cw - X) / (v.cw * .8), 0, 1.1);
-  paint(c, map, w, t, L.phone ? 5 : 10, v.left ? 0 : W, v.top, 1);
-  grow(c, g, 0, 0, 0, v.ch, v.cw, v.ch);
-}
-
-/* ---------- the three gestures: each plays when its section arrives ---------- */
-const part = (id, n) => document.querySelector(`#${id} [data-${n}]`);
-const put = (e, v) => e.setAttribute('transform', v), show = (e, v) => e.setAttribute('opacity', v);
-const wickAt = (e, len, deg) => { const a = deg * Math.PI / 180, s = Math.sin(a); e.setAttribute('d', `M235 223Q${235 + s * len * .3} ${222 - len * .55} ${235 + s * len * 1.25} ${222 - Math.cos(a) * len}`); };
-const P = {
-  trim: ['wick', 'bit', 'tool', 'upper', 'lower'], snuff: ['tool', 'flame', 'smoke'], center: ['wick', 'tool']
-};
-for (const k in P) P[k] = Object.fromEntries(P[k].map(n => [n, part(k, n)]));
-const play = {
-  trim(T, now) {
-    const p = P.trim, inn = span(T, .05, .4), shut = span(T, .46, .56), rest = span(T, .68, .95), cut = T >= .55;
-    const dx = mix(150, 0, inn) + rest * 14, dy = mix(-120, 0, inn) - rest * 16;
-    show(p.tool, span(T, .03, .16)); put(p.tool, `translate(${-12 + dx} ${-54 + dy})`);
-    const jaw = mix(1, 0, shut) + rest * .8;
-    put(p.upper, `rotate(${-15 * jaw} 276.600 237.600)`); put(p.lower, `rotate(${7 * jaw} 276.600 237.600)`);
-    wickAt(p.wick, cut ? 13.5 : 34, 0);
-    const f = span(T, .55, .72);
-    show(p.bit, cut ? 1 - span(T, .72, .84) : 0); put(p.bit, `translate(${-26 * f} ${16 * f}) rotate(${-80 * f} 235 204)`);
-  },
-  snuff(T, now) {
-    const p = P.snuff, inn = span(T, .1, .44), out = span(T, .58, .86), off = span(T, .42, .47);
-    show(p.tool, span(T, .08, .2)); put(p.tool, `translate(${-28.5 + mix(120, 0, inn) + out * 34} ${-46 + mix(-120, 0, inn) - out * 44})`);
-    p.lit = 1 - off;
-    const s = span(T, .6, .95), b = calm.matches ? 0 : Math.sin(now / 900);
-    show(p.smoke, s * (.72 + b * .22)); put(p.smoke, `translate(${b * 3} ${-6 * s - b * 4}) translate(235 206) scale(1 ${mix(.4, 1, s)}) translate(-235 -206)`);
-  },
-  center(T) {
-    const p = P.center, inn = span(T, .08, .42), push = span(T, .46, .78), out = span(T, .84, 1);
-    wickAt(p.wick, 15, 40 * (1 - push));
-    show(p.tool, span(T, .05, .18)); put(p.tool, `translate(${mix(100, 2, inn) - push * 9 + out * 12} ${mix(-80, 14, inn) - push * 4 - out * 12})`);
+let dpr = 1;
+/* the first branch carries the candle: whatever the camera does, its hollow stays under the jar */
+const carry = (x, y) => { const a = x - AW / 2, b = -(y - AH / 2); return [S.x + (259.1 + a * CO - b * SI - 720) * S.u, S.base + (376.3 + a * SI + b * CO - 777) * S.u]; };
+const wCarry = X => clamp((X - S.x) / (720 * S.u) + 1, 0, 1.15);
+/* the second hangs from the top corner */
+const hang = (x, y) => [W + S.hx + (49 - x * .4842) * S.v, (y * .4842 - 129) * S.v];
+const wHang = (X, Y) => clamp(Y / (420 * S.v), 0, 1.1);
+/* the third climbs the other side when the camera comes close */
+function vines(now) {
+  const t = calm.matches ? 0 : now / 1000, A = narrow ? 6 : 10, c = ctx, born = calm.matches ? 1 : (now - t0) / 2800;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  paint(c, hang, wHang, t, A, 0, 0);
+  paint(c, carry, wCarry, t, A, 0, 0);
+  if (S.lit * S.night > .02) {        /* candle light falls on the branches near it */
+    const g = c.createRadialGradient(S.x, S.y - 20 * S.k, 0, S.x, S.y - 20 * S.k, 620 * S.k), o = S.lit * S.night;
+    g.addColorStop(0, `rgba(255,205,130,${.5 * o})`); g.addColorStop(.45, `rgba(214,160,92,${.24 * o})`); g.addColorStop(1, 'rgba(20,22,14,0)');
+    c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
   }
-};
-const LONG = { trim: 4200, snuff: 5200, center: 4200 }, clockOf = {};
-const flames = [...document.querySelectorAll('[data-flame]')];
-function flicker(now) {
-  const s = calm.matches ? 0 : now / 1000, n = Math.sin(s * 2.1) * .5 + Math.sin(s * 5.3 + 1) * .3 + Math.sin(s * 9.7) * .2;
-  flames.forEach(f => {
-    const lit = f.closest('#snuff') ? (P.snuff.lit ?? 1) : 1;
-    show(f, lit > .02 ? 1 : 0);
-    put(f.firstElementChild, `skewX(${(-gust * .5 - n * 1.8).toFixed(2)}) scale(${((1 - n * .03) * lit).toFixed(3)} ${((1 + n * .06) * lit).toFixed(3)}) translate(-16.100 -65.280)`);
-  });
+  if (born < 1) {                     /* they grow in from the edges */
+    const q = born * 1.25, l = c.createRadialGradient(S.x, H * .7, 0, S.x, H * .7, Math.hypot(W, H) * .75);
+    l.addColorStop(clamp(1 - q), 'transparent'); l.addColorStop(clamp(1.25 - q), '#000');
+    c.globalCompositeOperation = 'destination-in'; c.fillStyle = l; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  }
+  const s = 90 * S.k, w0 = wind(S.x, S.base, t, wCarry(S.x), A), a = wind(S.x - s, S.base, t, wCarry(S.x - s), A), b = wind(S.x + s, S.base, t, wCarry(S.x + s), A);
+  S.ox = w0[0]; S.oy = w0[1]; S.tilt = Math.atan2(b[1] - a[1], 2 * s) * .5 * 180 / Math.PI;
+  rigs.forEach(r => r.setAttribute('transform', `translate(${S.x + S.ox} ${S.base + S.oy}) rotate(${S.tilt.toFixed(3)}) scale(${S.k}) translate(-235 -446)`));
 }
 
-const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
-  if (e.target === hero) heroOn = e.isIntersecting;
-  const v = side.find(v => v.cv === e.target); if (v) v.seen = e.isIntersecting;
-}), { rootMargin: '60px' }) : null;
-if (io) io.observe(hero);
-const arrive = new IntersectionObserver(es => es.forEach(e => {
-  const id = e.target.id;
-  if (e.intersectionRatio > .45) { if (!clockOf[id]) clockOf[id] = performance.now(); }
-  else if (!e.isIntersecting) clockOf[id] = 0;          /* seen again from the start next time */
-}), { threshold: [0, .46] });
-steps.forEach(s => arrive.observe(s));
+/* pointer = a breath of air: the flame leans away from it */
+const air = { lean: 0, v: 0, px: 0 };
+addEventListener('pointermove', e => { const d = clamp(e.clientX - air.px, -60, 60); air.px = e.clientX; if (!calm.matches) { air.v += d * .035; blow += d * .03; } }, { passive: true });
 
-let px = null, sy0 = scrollY, push = 0;
-addEventListener('pointermove', e => { if (px !== null) push += clamp(e.clientX - px, -40, 40) * .035; px = e.clientX; }, { passive: true });
-addEventListener('scroll', () => { push += clamp(scrollY - sy0, -80, 80) * .012; sy0 = scrollY; }, { passive: true });
-addEventListener('resize', layout);
+addEventListener('scroll', () => { if (!calm.matches) blow += clamp(scrollY - target, -80, 80) * .012; }, { passive: true });
+let blow = 0, drawn = 0;
+let dirty = true, intro = calm.matches ? 1 : 0, t0 = performance.now(), litNow = 0;
+const MELT = [[0, 'البداية', 'الذوبان حول الفتيل'], [.2, 'نصف ساعة', 'يتسع بهدوء'], [.4, 'ساعة', 'يتسع بهدوء'], [.6, 'ساعة ونصف', 'تجاوز المنتصف'], [.8, 'ساعتان', 'كاد يصل إلى الحافة'], [.985, 'ساعتان ونصف', 'وصل الشمع إلى الحافة']];
+let meltAt = -1;
 
-let last = 0, still = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - last < 15 || (calm.matches && still && !steps.some(s => clockOf[s.id]))) return;
-  last = now;
-  if (calm.matches) { gust = 0; push = 0; } else { push = clamp(push, -16, 16); gust += (push - gust) * .08; push *= .95; }
-  const t = calm.matches ? 0 : now / 1000;
-  if (heroOn) drawHero(now, t);
-  side.forEach(v => v.seen && drawSide(v, now, t));
-  for (const k in play) play[k](calm.matches ? 1 : clockOf[k] ? clamp((now - clockOf[k]) / LONG[k]) : 0, now);
-  flicker(now); still = !!(W && side.every(v => v.born));
+  const top = scrollY; target = top;
+  if (top > journey.offsetHeight + 80) { header.classList.add('gone'); y = top; return; }
+  header.classList.remove('gone');
+  const before = y;
+  y = calm.matches || Math.abs(target - y) > H * 3 ? target : mix(y, target, .16);
+  if (Math.abs(target - y) < .3) y = target;
+  if (intro < 1) intro = clamp((now - t0) / 2600);
+  if (y !== before || intro < 1) dirty = true;
+  if (calm.matches && !dirty) return;
+  blow = clamp(blow, -16, 16); gust += (blow - gust) * .08; blow *= .95;
+  if (!dirty && now - drawn < 30) return;              /* the wind alone needs only 30 frames a second */
+  drawn = now;
+  if (dirty) draw();
+  vines(now); flicker(now);
+  dirty = false;
 }
-layout(); requestAnimationFrame(frame);
-document.fonts && document.fonts.ready.then(() => { W = 0; layout(); });
+
+const S = {};
+function draw() {
+  for (const k in scenes) {
+    const s = scenes[k];
+    s.enter = k === 'hero' ? 1 : clamp((y - (tops[k] - H)) / H);
+    s.t = clamp((y - tops[k]) / (s.h - H));
+    s.leave = clamp((y - (tops[k] + s.h - H)) / H);
+    s.copy.style.setProperty('--o', (span(s.enter, .7, 1) * (1 - span(s.leave, .02, .3))).toFixed(3));
+    s.copy.style.visibility = s.enter < .7 || s.leave > .3 ? 'hidden' : 'visible';
+  }
+  const { hero, trim, burn, snuff, center } = scenes;
+  const toTrim = span(trim.enter, .15, .85), toBurn = span(burn.enter, .2, .7), toCenter = span(center.enter, .25, .8);
+
+  /* light of the day */
+  const night = (1 - toTrim) + toBurn - toCenter;
+  header.style.setProperty('--tone', night > .5 ? '#faf4e8' : '#70251d');
+
+  /* flame */
+  const lit = Math.max((1 - span(trim.enter, .12, .4)) * span(intro, .0, .35), span(burn.t, .1, .2) * (1 - span(snuff.t, .33, .4)));
+  S.lit = litNow = lit; S.night = night;
+  el.body.style.filter = night > .02 && lit < .98 ? `brightness(${mix(1, .58, night * (1 - lit)).toFixed(3)})` : 'none';
+  el.front.style.filter = el.body.style.filter;
+  el.warm.setAttribute('opacity', (lit * .62 * night).toFixed(3));
+
+  /* camera */
+  const z = span(trim.enter, .15, 1);
+  const base = narrow ? Math.min(W * .0022, H * .00100) : Math.min(H * .00112, W * .0008);
+  const close = narrow ? Math.min(W * .0029, H * .00116) : Math.min(H * .00170, W * .00112);
+  S.k = mix(base, close, z);
+  S.x = narrow ? W * .5 : W * mix(.5, .29, z);
+  S.base = H * (narrow ? mix(.835, .5, z) : mix(.86, .8, z));
+  S.y = S.base - 241 * S.k;
+  S.u = S.k * mix(1.18, 1.05, z);                      /* the branch keeps its size next to the jar */
+  S.v = narrow ? W / 390 * .5 : Math.max(W / 1440, H / 860) * mix(1, 1.1, z);
+  S.hx = narrow ? mix(66, 172, z) * W / 390 : mix(-20, 322, z) * W / 1440;
+
+  /* the light of each moment */
+  const day = span(trim.enter, .25, .85), go2 = span(burn.enter, .2, .75), go3 = span(center.enter, .2, .8);
+  const NIGHT = '#2f3123', SAGE = '#e4e5d3', BLUSH = '#f2e1d6';
+  let c0 = blendHex(NIGHT, SAGE, day); c0 = blendHex(c0, NIGHT, go2); c0 = blendHex(c0, BLUSH, go3);
+  stage.style.backgroundColor = c0; el.dusk.style.opacity = clamp(night);
+  cv.style.opacity = mix(.88, .72, clamp(night));
+  stage.style.setProperty('--ax', S.x + 'px'); stage.style.setProperty('--fy', (S.y - 25 * S.k) + 'px');
+  journey.style.setProperty('--ledge', (S.base + 46 * S.u) + 'px');
+
+  /* wick */
+  const T = trim.t, cut = T >= .46;
+  let L = trim.enter <= 0 ? 15 : mix(15, 34, span(trim.enter, .35, .75));
+  if (cut) L = 13.5;
+  const tilt = span(snuff.t, .52, .72) * (1 - span(center.t, .38, .68)) * 38;
+  const a = tilt * Math.PI / 180, tx = 235 + Math.sin(a) * L * 1.25, ty = 222 - Math.cos(a) * L;
+  el.wick.setAttribute('d', `M235 223Q${235 + Math.sin(a) * L * .3} ${222 - L * .55} ${tx} ${ty}`);
+  S.tx = tx; S.ty = ty;
+  el.ember.setAttribute('cx', tx); el.ember.setAttribute('cy', ty);
+  el.ember.setAttribute('opacity', span(snuff.t, .33, .36) * (1 - span(snuff.t, .6, .95)));
+
+  /* 01 trim */
+  const inn = span(T, .02, .34), out = span(T, .6, .92);
+  const shut = span(T, .36, .46);
+  el.trimmer.setAttribute('opacity', trim.enter < 1 ? 0 : span(T, .02, .12) * (1 - span(T, .8, .93)));
+  const dx = mix(190, 0, inn) + out * 170, dy = mix(-150, 0, inn) - out * 150;
+  el.trimmer.setAttribute('transform', `translate(${-12 + dx} ${-54 + dy}) rotate(${mix(-8, 0, inn)} 246 262)`);
+  el.upper.setAttribute('transform', `rotate(${mix(-15, 0, shut)} 276.600 237.600)`);
+  el.lower.setAttribute('transform', `rotate(${mix(7, 0, shut)} 276.600 237.600)`);
+  el.bit.setAttribute('opacity', cut && trim.leave < .01 && T < .93 ? 1 - span(T, .8, .93) : 0);
+  el.bit.setAttribute('transform', `translate(${dx - 5 * span(T, .46, .56)} ${dy + 3 * span(T, .46, .56)}) rotate(${-68 * span(T, .46, .56)} 235 204)`);
+  el.measure.setAttribute('opacity', span(T, .72, .86) * (1 - span(burn.enter, .1, .35)));
+
+  /* 02 burn */
+  const mIn = span(burn.t, 0, .09), mOut = span(burn.t, .15, .26);
+  el.match.setAttribute('opacity', burn.enter < 1 ? 0 : span(burn.t, 0, .04) * (1 - span(burn.t, .2, .26)));
+  el.match.setAttribute('transform', `translate(${mix(120, 0, mIn) + mOut * 130 + 2} ${mix(-80, 0, mIn) - mOut * 90 + 4})`);
+  const melt = clamp((burn.t - .2) / .72);
+  const heroPool = .5 * (1 - toTrim);
+  const liquid = burn.enter > 0 ? melt : heroPool;
+  const cool = 1 - span(center.t, .7, 1);
+  el.pool.setAttribute('rx', liquid * 87); el.pool.setAttribute('ry', liquid * 8.5); el.pool.setAttribute('opacity', cool);
+  el.poolShine.setAttribute('rx', liquid * 84); el.poolShine.setAttribute('ry', liquid * 7.6); el.poolShine.setAttribute('opacity', cool * .8);
+  let m = 0; MELT.forEach((r, i) => { if (melt >= r[0]) m = i; });
+  if (m !== meltAt) { meltAt = m; el.meltTime.textContent = MELT[m][1]; el.meltNote.textContent = MELT[m][2]; }
+
+  /* 03 snuff */
+  const sIn = span(snuff.t, .04, .36), sOut = span(snuff.t, .5, .78);
+  el.snuffer.setAttribute('opacity', snuff.enter < 1 ? 0 : span(snuff.t, .03, .12) * (1 - span(snuff.t, .68, .79)));
+  el.snuffer.setAttribute('transform', `translate(${-28.5 + mix(150, 0, sIn) + sOut * 130} ${-46 + mix(-150, 0, sIn) - sOut * 150})`);
+  const sm = span(snuff.t, .52, 1);
+  el.smoke.setAttribute('opacity', (span(snuff.t, .52, .68) * (1 - span(center.enter, .05, .45))).toFixed(3));
+  el.smoke.setAttribute('transform', `translate(${tx - 235} ${ty - 206 - sm * 14}) translate(235 206) scale(${mix(.7, 1.1, sm)} ${mix(.45, 1.15, sm)}) translate(-235 -206)`);
+
+  /* 04 centre the wick */
+  const c = center.t, cIn = span(c, .03, .34), push = span(c, .38, .68), cOut = span(c, .74, .98);
+  el.dipper.setAttribute('opacity', center.enter < 1 ? 0 : span(c, .02, .12) * (1 - span(c, .86, .98)));
+  el.dipper.setAttribute('transform', `translate(${mix(110, 2, cIn) - push * 9 + cOut * 110} ${mix(-90, 14, cIn) - push * 4 - cOut * 95})`);
+}
+
+function flicker(now) {
+  const lit = S.lit;
+  el.flame.setAttribute('opacity', lit > .01 ? 1 : 0);
+  if (lit <= .01) { el.glow.style.opacity = 0; el.halo.setAttribute('opacity', 0); return; }
+  const s = calm.matches ? 0 : now / 1000;
+  air.v += -air.lean * .06; air.v *= .86; air.lean = clamp(air.lean + air.v, -26, 26);
+  const n = Math.sin(s * 2.1) * .5 + Math.sin(s * 5.3 + 1) * .3 + Math.sin(s * 9.7) * .2;
+  const h = (1 + n * .055 - Math.abs(air.lean) * .006) * mix(.25, 1, lit), w = (1 - n * .03) * mix(.4, 1, lit);
+  el.flame.setAttribute('transform', `translate(${S.tx} ${S.ty + 7})`);
+  el.flameIn.setAttribute('transform', `skewX(${(-air.lean * -1 - n * 1.6).toFixed(2)}) scale(${w.toFixed(3)} ${h.toFixed(3)}) translate(-16.100 -65.280)`);
+  el.halo.setAttribute('cx', S.tx); el.halo.setAttribute('cy', S.ty - 24);
+  el.halo.setAttribute('opacity', (lit * mix(.12, .95, S.night) * (1 + n * .05)).toFixed(3));
+  el.glow.style.opacity = (lit * S.night * (1 + n * .06)).toFixed(3);
+}
+
+/* links land where the text is already in place, just after the tool begins to move */
+$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  const id = a.getAttribute('href').slice(1), s = document.getElementById(id);
+  if (!s) return;
+  e.preventDefault();
+  scrollTo({ top: id === 'top' ? 0 : s.getBoundingClientRect().top + scrollY + (s.classList.contains('scene') ? 4 : 0), behavior: calm.matches || Math.abs(s.getBoundingClientRect().top) > innerHeight * 3 ? 'auto' : 'smooth' });
+  history.replaceState(null, '', '#' + id);
+}));
+
+addEventListener('resize', measure);
+document.fonts && document.fonts.ready.then(measure);
+measure(); requestAnimationFrame(frame);
+
+/* ---------- burn timer ---------- */
+const KEY = 'khameela-lit', EDGE = 150, MAX = 240; /* minutes */
+let start = null;
+try { start = +localStorage.getItem(KEY) || null; } catch (e) {}
+if (start && Date.now() - start > 12 * 3600e3) start = null;
+const save = () => { try { start ? localStorage.setItem(KEY, start) : localStorage.removeItem(KEY); } catch (e) {} };
+const clock = ms => new Intl.DateTimeFormat('ar-SA-u-nu-arab', { hour: 'numeric', minute: '2-digit' }).format(ms);
+const q = id => document.getElementById(id);
+function dial() {
+  const min = start ? (Date.now() - start) / 60000 : 0;
+  q('dPool').setAttribute('r', start ? mix(12, 146, clamp(min / EDGE)) : 12);
+  q('dRing').style.strokeDasharray = `${clamp(min / MAX)} 1`;
+  q('dRing').style.opacity = start ? 1 : 0;
+  q('dWick').setAttribute('fill', start ? '#d98a34' : '#342e25');
+  q('tTimes').hidden = !start; q('tIntro').hidden = !!start;
+  q('tBtn').textContent = start ? 'أطفأتها' : 'أشعلتها الآن';
+  if (!start) return;
+  q('tStart').textContent = clock(start); q('tEdge').textContent = clock(start + EDGE * 6e4); q('tMax').textContent = clock(start + MAX * 6e4);
+  const msg = min < EDGE ? 'الشمع يذوب. دعيه حتى يصل إلى الحافة.' : min < MAX ? 'يمكنكِ إطفاؤها الآن.' : 'حان وقت الإطفاء.';
+  if (q('tState').textContent !== msg) q('tState').textContent = msg;
+}
+q('tBtn').addEventListener('click', () => {
+  if (start) { start = null; q('tState').textContent = 'أعيدي الفتيل إلى المنتصف دون لمس الشمع الساخن.'; }
+  else start = Date.now();
+  save(); dial();
+});
+dial(); setInterval(dial, 15000);
 })();
