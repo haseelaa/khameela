@@ -27,61 +27,135 @@ function measure() {
 }
 
 /* ---------- the branches ----------
-   VINE is the branch of the Khameela identity: [colour, path] pairs on a 906 × 1585 sheet.
-   Every point is moved by the same slow wind, so the drawing bends and never breaks. */
+   VINE is the branch of the Khameela identity. Each stem is a chain of short links: the wood near the root
+   hardly turns, every link adds a little more, and a gust reaches the tips a moment later. */
 const AW = 906.24, AH = 1585.42;
-const vine = VINE.map(([fill, d]) => ({ fill, seg: d.match(/[MCLHZ][^MCLHZ]*/g).map(s => [s[0], (s.match(/-?\d+(?:\.\d+)?/g) || []).map(Number)]) }));
-
-let gust = 0;                       /* the pointer and the scroll stir the air */
-function wind(X, Y, t, w, A) {
-  return [w * (A * (Math.sin(t * .85 - Y * .0062) + .45 * Math.sin(t * 1.9 - Y * .013 + X * .004)) + gust * (.8 + .2 * Math.sin(Y * .01))),
-          w * A * .8 * (Math.sin(t * .7 - X * .0058 + 2) + .4 * Math.sin(t * 1.6 - X * .012 + 1))];
+const stems = {};
+for (const k in STEMS) {
+  const n = STEMS[k], len = [0];
+  for (let i = 1; i < n.length; i++) len.push(len[i - 1] + Math.hypot(n[i][0] - n[i - 1][0], n[i][1] - n[i - 1][1]));
+  stems[k] = { n, len, m: n.length };
 }
-function paint(c, map, weight, t, A, ox, oy) {
-  const pt = (x, y) => { const p = map(x, y), d = wind(p[0] + ox, p[1] + oy, t, weight(p[0], p[1]), A); return [p[0] + d[0], p[1] + d[1]]; };
-  for (const { fill, seg } of vine) {
-    c.beginPath(); let ly = 0;
-    for (const [k, n] of seg) {
-      if (k === 'Z') { c.closePath(); continue; }
-      if (k === 'H') { for (const x of n) c.lineTo(...pt(x, ly)); continue; }
-      const st = k === 'C' ? 6 : 2;
-      for (let i = 0; i + st <= n.length; i += st) {
-        if (st === 6) c.bezierCurveTo(...pt(n[i], n[i + 1]), ...pt(n[i + 2], n[i + 3]), ...pt(n[i + 4], n[i + 5]));
-        else if (k === 'M' && !i) c.moveTo(...pt(n[0], n[1])); else c.lineTo(...pt(n[i], n[i + 1]));
-      }
-      ly = n[n.length - 1];
+function bind(st, x, y) {                              /* nearest place on the stem */
+  let best = 1e9, r = null;
+  for (let i = 0; i < st.m - 1; i++) {
+    const [ax, ay] = st.n[i], [bx, by] = st.n[i + 1], dx = bx - ax, dy = by - ay;
+    const f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)), qx = ax + dx * f, qy = ay + dy * f, d = (x - qx) ** 2 + (y - qy) ** 2;
+    if (d < best) { best = d; r = [i, f, x - qx, y - qy]; }
+  }
+  return r;
+}
+/* the light parts turn on their own stalk: [paths, stem, stalk x, y, softness, phase] */
+const PARTS = [[[4, 5], 'A', 540, 790, .5, 0], [[6, 7, 8], 'A', 446, 300, .55, 2.1], [[9], 'A', 418, 890, .7, 4], [[18, 19], 'B', 466, 490, .55, 1.2],
+  [[20, 21, 26], 'B', 404, 662, 1.3, .6], [[22, 24, 25], 'B', 152, 792, 1.2, 3.3], [[13], 'B', 66, 684, .6, 5]];
+const partOf = {}; PARTS.forEach(p => { p.hold = bind(stems[p[1]], p[2], p[3]); p[0].forEach(i => partOf[i] = p); });
+const vine = VINE.map(([fill, d], i) => {
+  const part = partOf[i], st = part ? part[1] : (i < 13 ? 'A' : 'B'), cmd = []; let lx = 0, ly = 0;
+  const at = (x, y) => part ? [x - part[2], y - part[3]] : bind(stems[st], x, y);
+  for (const s of d.match(/[MCLHZ][^MCLHZ]*/g)) {
+    const k = s[0], n = (s.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+    if (k === 'Z') { cmd.push(['Z']); continue; }
+    if (k === 'H') { n.forEach(x => cmd.push(['L', at(x, ly)])); lx = n[n.length - 1]; continue; }
+    const w = k === 'C' ? 6 : 2;
+    for (let j = 0; j + w <= n.length; j += w) {
+      const c = [k === 'M' && j ? 'L' : k]; for (let q = 0; q < w; q += 2) c.push(at(n[j + q], n[j + q + 1])); cmd.push(c);
+    }
+    lx = n[n.length - 2]; ly = n[n.length - 1];
+  }
+  return { fill, cmd, part, st };
+});
+const petals = FLOWER.map(([c, d]) => [c, new Path2D(d)]);
+/* where the flowers sit on the sheet: [stem, x, y, size, turn, order] */
+const GARDEN = {
+  hang: [['A', 700, 704, 1.05, .2, 1], ['A', 655, 742, .66, 1.1, 2], ['A', 424, 952, .95, .7, 3], ['A', 556, 1216, 1.12, 0, 4], ['A', 520, 1286, .68, .5, 5], ['B', 246, 768, .9, .4, 3], ['B', 462, 430, .8, .9, 2]],
+  carry: [['A', 418, 962, .92, .3, 2], ['A', 452, 1030, .56, 1, 3], ['A', 552, 1214, .74, .6, 3], ['A', 196, 1498, .82, .1, 5], ['A', 168, 1446, .5, .8, 6], ['B', 262, 762, .86, .5, 2], ['B', 322, 728, .54, 0, 3], ['A', 690, 712, .8, .2, 1]]
+};
+GARDEN.near = [['A', 490, 1320, .6, .4, 2], ['A', 322, 1508, .72, .1, 3], ['A', 290, 1536, .46, .9, 4]];   /* a phone sees only the hollow */
+for (const k in GARDEN) GARDEN[k].forEach(f => f.hold = bind(stems[f[0]], f[1], f[2]));
+
+/* the air: quiet, then a gust that leans everything one way and lets it swing back */
+let gust = 0;
+const calmAir = t => { const g = clamp((Math.sin(t * .31) + Math.sin(t * .47 + 1.3) + Math.sin(t * .19 + 4)) / 2.2 + .25); return .42 + .58 * g * g * (3 - 2 * g); };
+const breeze = t => calmAir(t) * (.5 + .5 * Math.sin(t * 1.55) + .16 * Math.sin(t * 2.7 + 1)) - .12;
+
+/* bend one stem from the link that holds it; soft = how far each side turns in all */
+function bend(st, hold, before, after, t) {
+  const m = st.m, X = new Float32Array(m), Y = new Float32Array(m), R = new Float32Array(m), L0 = st.len[hold];
+  X[hold] = st.n[hold][0]; Y[hold] = st.n[hold][1];
+  const walk = (dir, total, soft) => {
+    let r = 0;
+    for (let i = hold + dir; i >= 0 && i < m; i += dir) {
+      const j = i - dir, step = Math.abs(st.len[i] - st.len[j]), u = Math.abs(st.len[i] - L0) / total;
+      const c = Math.cos(r), s = Math.sin(r), dx = st.n[i][0] - st.n[j][0], dy = st.n[i][1] - st.n[j][1];
+      X[i] = X[j] + dx * c - dy * s; Y[i] = Y[j] + dx * s + dy * c;
+      r += step / total * 2 * u * soft * (breeze(t - u * 1.1) + gust * .06);
+      R[i] = r;
+    }
+  };
+  walk(1, st.len[m - 1] - L0 || 1, after); walk(-1, L0 || 1, before);
+  return { X, Y, R };
+}
+const on = (b, h) => { const [i, f, ox, oy] = h, r = b.R[i] + (b.R[i + 1] - b.R[i]) * f, c = Math.cos(r), s = Math.sin(r); return [b.X[i] + (b.X[i + 1] - b.X[i]) * f + ox * c - oy * s, b.Y[i] + (b.Y[i + 1] - b.Y[i]) * f + ox * s + oy * c, r]; };
+
+function paint(c, map, B, t) {
+  for (const p of PARTS) {                             /* leaves and tendrils: lighter, quicker */
+    const [x, y, r] = on(B[p[1]], p.hold), a = calmAir(t - .5), q = r + p[4] * (.20 * breeze(t - .45) + a * (.10 * Math.sin(t * 2.9 + p[5]) + .045 * Math.sin(t * 5.3 + p[5] * 2)) + gust * .012);
+    p.now = [x, y, Math.cos(q), Math.sin(q)];
+  }
+  for (const { fill, cmd, part, st } of vine) {
+    const b = B[st], n = part && part.now;
+    const pt = h => { if (n) return map(n[0] + h[0] * n[2] - h[1] * n[3], n[1] + h[0] * n[3] + h[1] * n[2]); const p = on(b, h); return map(p[0], p[1]); };
+    c.beginPath();
+    for (const k of cmd) {
+      if (k[0] === 'C') { const u = pt(k[1]), v = pt(k[2]), w = pt(k[3]); c.bezierCurveTo(u[0], u[1], v[0], v[1], w[0], w[1]); }
+      else if (k[0] === 'Z') c.closePath(); else { const u = pt(k[1]); k[0] === 'M' ? c.moveTo(u[0], u[1]) : c.lineTo(u[0], u[1]); }
     }
     c.fillStyle = fill; c.fill();
   }
 }
+const pop = x => x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+function bloom(c, list, map, B, size, t, age) {
+  for (const f of list) {
+    const o = pop((age - .9 - f[5] * .28) / .9); if (o <= 0) continue;
+    const [x, y, r] = on(B[f[0]], f.hold), p = map(x, y), a = calmAir(t - .4);
+    c.save(); c.translate(p[0], p[1]); c.rotate(f[4] + r * 1.5 + .10 * a * Math.sin(t * 2.1 + f[1])); const k = size * f[3] * o; c.scale(k, k * (1 - .04 * a * (1 + Math.sin(t * 1.9 + f[2]))));
+    for (const [fill, d] of petals) { c.fillStyle = fill; c.fill(d); }
+    c.restore();
+  }
+}
+
 const cv = document.getElementById('vines'), ctx = cv.getContext('2d');
 const RAD = 135.43 * Math.PI / 180, CO = Math.cos(RAD), SI = Math.sin(RAD);
 let dpr = 1;
 /* the first branch carries the candle: whatever the camera does, its hollow stays under the jar */
-const carry = (x, y) => { const a = x - AW / 2, b = -(y - AH / 2); return [S.x + (259.1 + a * CO - b * SI - 720) * S.u, S.base + (376.3 + a * SI + b * CO - 777) * S.u]; };
-const wCarry = X => clamp((X - S.x) / (720 * S.u) + 1, 0, 1.15);
+const carry = (x, y) => { const a = x - AW / 2, b = -(y - AH / 2); return [S.x + S.ox + (259.1 + a * CO - b * SI - 720) * S.u, S.base + S.oy + (376.3 + a * SI + b * CO - 777) * S.u]; };
 /* the second hangs from the top corner */
 const hang = (x, y) => [W + S.hx + (49 - x * .4842) * S.v, (y * .4842 - 129) * S.v];
-const wHang = (X, Y) => clamp(Y / (420 * S.v), 0, 1.1);
-/* the third climbs the other side when the camera comes close */
+const CRADLE = bind(stems.A, 406, 1401)[0], FORK = bind(stems.A, 795, 330)[0];
+
 function vines(now) {
-  const t = calm.matches ? 0 : now / 1000, A = narrow ? 6 : 10, c = ctx, born = calm.matches ? 1 : (now - t0) / 2800;
+  const t = calm.matches ? 9 : now / 1000, c = ctx, age = calm.matches ? 99 : (now - t0) / 1000, born = age / 2.8;
+  /* the jar is heavy: it only dips when the gust comes */
+  const w = breeze(t - .3) + gust * .05; S.ox = w * 2.4 * S.k; S.oy = w * 3.4 * S.k; S.tilt = w * .7;
+  const B1 = { A: bend(stems.A, FORK, .06, .30, t), B: bend(stems.B, 0, 0, .30, t - .4) };
+  const B2 = { A: bend(stems.A, CRADLE, .20, .50, t), B: bend(stems.B, 0, 0, .19, t - .7) };
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-  paint(c, hang, wHang, t, A, 0, 0);
-  paint(c, carry, wCarry, t, A, 0, 0);
-  if (S.lit * S.night > .02) {        /* candle light falls on the branches near it */
-    const g = c.createRadialGradient(S.x, S.y - 20 * S.k, 0, S.x, S.y - 20 * S.k, 620 * S.k), o = S.lit * S.night;
-    g.addColorStop(0, `rgba(255,205,130,${.5 * o})`); g.addColorStop(.45, `rgba(214,160,92,${.24 * o})`); g.addColorStop(1, 'rgba(20,22,14,0)');
-    c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
-  }
-  if (born < 1) {                     /* they grow in from the edges */
+  paint(c, hang, B1, t); paint(c, carry, B2, t);
+  c.globalCompositeOperation = 'destination-in'; c.globalAlpha = mix(.88, .74, clamp(S.night)); c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+  if (born < 1) {                                      /* they grow in from the edges */
     const q = born * 1.25, l = c.createRadialGradient(S.x, H * .7, 0, S.x, H * .7, Math.hypot(W, H) * .75);
-    l.addColorStop(clamp(1 - q), 'transparent'); l.addColorStop(clamp(1.25 - q), '#000');
-    c.globalCompositeOperation = 'destination-in'; c.fillStyle = l; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+    l.addColorStop(clamp(1 - q), 'transparent'); l.addColorStop(clamp(1.25 - q), '#000'); c.fillStyle = l; c.fillRect(0, 0, W, H);
   }
-  const s = 90 * S.k, w0 = wind(S.x, S.base, t, wCarry(S.x), A), a = wind(S.x - s, S.base, t, wCarry(S.x - s), A), b = wind(S.x + s, S.base, t, wCarry(S.x + s), A);
-  S.ox = w0[0]; S.oy = w0[1]; S.tilt = Math.atan2(b[1] - a[1], 2 * s) * .5 * 180 / Math.PI;
-  rigs.forEach(r => r.setAttribute('transform', `translate(${S.x + S.ox} ${S.base + S.oy}) rotate(${S.tilt.toFixed(3)}) scale(${S.k}) translate(-235 -446)`));
+  c.globalCompositeOperation = 'source-over';
+  bloom(c, GARDEN.hang, hang, B1, .62 * S.v, t, age); bloom(c, narrow ? GARDEN.near : GARDEN.carry, carry, B2, .74 * S.u, t, age);
+  if (S.night > .02) {                                 /* night on the far flowers, candle light on the near ones */
+    c.globalCompositeOperation = 'source-atop';
+    const x = S.x, y = S.y - 20 * S.k, o = S.lit * S.night, d = c.createRadialGradient(x, y, 160 * S.k, x, y, 900 * S.k);
+    d.addColorStop(0, 'rgba(32,34,22,0)'); d.addColorStop(1, `rgba(32,34,22,${.3 * S.night})`); c.fillStyle = d; c.fillRect(0, 0, W, H);
+    if (o > .02) { const g = c.createRadialGradient(x, y, 0, x, y, 620 * S.k); g.addColorStop(0, `rgba(255,205,130,${.38 * o})`); g.addColorStop(.45, `rgba(214,160,92,${.22 * o})`); g.addColorStop(1, 'rgba(214,160,92,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    c.globalCompositeOperation = 'source-over';
+  }
+  rigs.forEach(r => r.setAttribute('transform', `translate(${(S.x + S.ox).toFixed(2)} ${(S.base + S.oy).toFixed(2)}) rotate(${S.tilt.toFixed(3)}) scale(${S.k}) translate(-235 -446)`));
 }
 
 /* pointer = a breath of air: the flame leans away from it */
@@ -147,14 +221,13 @@ function draw() {
   S.y = S.base - 241 * S.k;
   S.u = S.k * mix(1.18, 1.05, z);                      /* the branch keeps its size next to the jar */
   S.v = narrow ? W / 390 * .5 : Math.max(W / 1440, H / 860) * mix(1, 1.1, z);
-  S.hx = narrow ? mix(66, 172, z) * W / 390 : mix(-20, 322, z) * W / 1440;
+  S.hx = narrow ? mix(98, 190, z) * W / 390 : mix(-20, 322, z) * W / 1440;
 
   /* the light of each moment */
   const day = span(trim.enter, .25, .85), go2 = span(burn.enter, .2, .75), go3 = span(center.enter, .2, .8);
   const NIGHT = '#2f3123', SAGE = '#e4e5d3', BLUSH = '#f2e1d6';
   let c0 = blendHex(NIGHT, SAGE, day); c0 = blendHex(c0, NIGHT, go2); c0 = blendHex(c0, BLUSH, go3);
   stage.style.backgroundColor = c0; el.dusk.style.opacity = clamp(night);
-  cv.style.opacity = mix(.88, .72, clamp(night));
   stage.style.setProperty('--ax', S.x + 'px'); stage.style.setProperty('--fy', (S.y - 25 * S.k) + 'px');
   journey.style.setProperty('--ledge', (S.base + 46 * S.u) + 'px');
 
