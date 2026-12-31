@@ -39,7 +39,6 @@
       <picture><source media="(max-width:600px)" srcset="img/pergola-dawn-m.webp"><img class="bg" id="pergola-dawn" src="img/pergola-dawn.webp" alt="" decoding="async"></picture>
       <div class="gate" id="gate">
         <img class="leaf l" src="img/gate-leaf.webp" alt=""><img class="leaf r" src="img/gate-leaf.webp" alt="">
-        <picture><source media="(max-width:600px)" srcset="img/gate-frame-m.webp"><img class="frame" id="gate-frame" src="img/gate-frame.webp" alt="" decoding="async"></picture>
       </div>
     </div>
     <div class="glow" id="glow"></div>
@@ -47,13 +46,13 @@
       <defs>
         <radialGradient id="gWarm" cx="50%" cy="0%" r="95%"><stop offset="0" stop-color="#ffc46b"/><stop offset=".6" stop-color="#ff9a3d" stop-opacity=".75"/><stop offset="1" stop-color="#ff9a3d" stop-opacity=".15"/></radialGradient>
         <radialGradient id="gHalo"><stop offset="0" stop-color="#ffdf9e" stop-opacity=".75"/><stop offset=".35" stop-color="#e9ac55" stop-opacity=".25"/><stop offset="1" stop-color="#e9ac55" stop-opacity="0"/></radialGradient>
-        <clipPath id="cJar"><path d="M145 206L145 209L145 212L145 215L145 218L145 221L145 224L145 227L144.7 230L143.6 233L141.7 236L139.5 239L137.3 242L135.4 245L134.3 248L134 251L134 254L134 257L134 260L134 263L134 266L134 269L134 272L134 275L134 278L134 281L134 284L134 287L134 290L134 293L134 296L134 299L134 302L134 305L134 308L134 311L134 314L134 317L134 320L134 323L134 326L134 329L134 332L134 335L134 338L134 341L134 344L134 347L134 350L134 353L134 356L134 359L134 362L134 365L134 368L134 371L134 374L134 377L134 380L134 383L134 386L134 389L134 392L134.1 395L134.5 398L135 401L135.8 404L136.9 407L138.1 410L139.6 413L141.3 416L143.3 419L145.4 422L147.8 426.9L150 429.7L153.7 432.4L158.8 435L165.2 437.4L172.8 439.6L181.4 441.5L191 443.1L201.3 444.3L212.2 445.3L223.5 445.8L235 446L246.5 445.8L257.8 445.3L268.7 444.3L279 443.1L288.6 441.5L297.2 439.6L304.8 437.4L311.2 435L316.3 432.4L320 429.7L322.2 426.9L324.6 422L326.7 419L328.7 416L330.4 413L331.9 410L333.1 407L334.2 404L335 401L335.5 398L335.9 395L336 392L336 389L336 386L336 383L336 380L336 377L336 374L336 371L336 368L336 365L336 362L336 359L336 356L336 353L336 350L336 347L336 344L336 341L336 338L336 335L336 332L336 329L336 326L336 323L336 320L336 317L336 314L336 311L336 308L336 305L336 302L336 299L336 296L336 293L336 290L336 287L336 284L336 281L336 278L336 275L336 272L336 269L336 266L336 263L336 260L336 257L336 254L336 251L335.7 248L334.6 245L332.7 242L330.5 239L328.3 236L326.4 233L325.3 230L325 227L325 224L325 221L325 218L325 215L325 212L325 209L325 206L321 206A86 22 0 0 1 149 206Z"/></clipPath>
-        <clipPath id="cWax"><ellipse cx="235" cy="221" rx="84" ry="20"/></clipPath>
+        <clipPath id="cJar"><path d="M138 217L142 420Q143 436 160 438.5Q235 448 310 438.5Q327 436 328 420L332 217L325 217A90 9.5 0 0 1 145 217Z"/></clipPath>
+        <clipPath id="cWax"><ellipse cx="235" cy="220" rx="87" ry="8.500"/></clipPath>
       </defs>
       <g class="rig">
         <g id="plinth">
           <g id="plinthPed">
-            <path d="M78 424H392L412 452H58Z" class="sL"/><path d="M58 452H412V464H58Z" class="s"/><path d="M58 464H412C410 482 396 480 392 494H78C74 480 60 482 58 464Z" class="sS"/><path d="M78 494H392V504H78Z" class="sL"/>
+            <path d="M68 436H402L412 452H58Z" class="sL"/><path d="M58 452H412V464H58Z" class="s"/><path d="M58 464H412C410 482 396 480 392 494H78C74 480 60 482 58 464Z" class="sS"/><path d="M78 494H392V504H78Z" class="sL"/>
             <path d="M88 504H382V1500H88Z" class="s"/><path d="M88 504H148V1500H88Z" class="sS" stroke="none" opacity=".55"/>
             <path d="M94 504V1500M101 504V1500M109 504V1500M119 504V1500M131 504V1500" class="ln" opacity=".5"/>
             <path d="M112 528H358V1500H112Z" class="ln" fill="none"/><path d="M120 536H350V1500H120Z" class="ln" fill="none" opacity=".6"/>
@@ -62,22 +61,22 @@
             <circle cx="128" cy="552" r="8" class="sL"/><circle cx="342" cy="552" r="8" class="sL"/><circle cx="128" cy="552" r="3" class="sS"/><circle cx="342" cy="552" r="3" class="sS"/>
           </g>
           <g id="plinthLedge">
-            <path d="M-900 424H1400V452H-900Z" class="sL"/><path d="M-900 452H1400V462H-900Z" class="s"/><path d="M-900 462H1400V474H-900Z" class="sS"/><path d="M-900 474H1400V480H-900Z" class="sL"/><path d="M-900 480H1400V2200H-900Z" class="s"/><path d="M-900 480H1400V487H-900Z" class="sS" stroke="none"/>
+            <path d="M-900 435H1400V452H-900Z" class="sL"/><path d="M-900 452H1400V462H-900Z" class="s"/><path d="M-900 462H1400V474H-900Z" class="sS"/><path d="M-900 474H1400V480H-900Z" class="sL"/><path d="M-900 480H1400V2200H-900Z" class="s"/><path d="M-900 480H1400V487H-900Z" class="sS" stroke="none"/>
           </g>
-          <ellipse id="plinthShadow" cx="235" cy="440" rx="116" ry="10" fill="#1c1a10" opacity=".28"/>
+          <ellipse id="plinthShadow" cx="235" cy="443" rx="104" ry="5" fill="#1c1a10" opacity=".28"/>
         </g>
         <g id="body">
-          <image href="img/jar-back.webp" x="90" y="160" width="290" height="305"/>
-          <ellipse cx="235" cy="221" rx="83" ry="20" fill="#fbf3e4" stroke="#1c100d" stroke-width="2"/>
+          <image href="img/jar-back.webp" x="120" y="190" width="230" height="265"/>
+          <ellipse cx="235" cy="220" rx="87" ry="8.500" fill="#fbf3e4" stroke="#2a100c" stroke-width="1.600"/>
           <g clip-path="url(#cWax)">
-            <ellipse id="pool" cx="235" cy="221" rx="0" ry="0" fill="#e2bd79" fill-opacity=".62"/>
-            <ellipse id="poolShine" cx="235" cy="221" rx="0" ry="0" fill="none" stroke="#fff7e2" stroke-width="1.4"/>
+            <ellipse id="pool" cx="235" cy="220" rx="0" ry="0" fill="#dfa84f" fill-opacity=".8"/>
+            <ellipse id="poolShine" cx="235" cy="220" rx="0" ry="0" fill="none" stroke="#fff7e2" stroke-width="1.4"/>
           </g>
         </g>
-        <ellipse cx="235" cy="223" rx="9" ry="2.6" fill="#bba06b" opacity=".8"/>
+        <ellipse cx="235" cy="221.500" rx="8" ry="1.800" fill="#bba06b" opacity=".8"/>
         <g id="wickG"><path id="wick" d="" fill="none" stroke="#292720" stroke-width="4" stroke-linecap="round"/><circle id="ember" r="2.4" fill="#e8772e" opacity="0"/></g>
-        <g id="front"><image href="img/jar-front.webp" x="90" y="160" width="290" height="305"/><path id="warm" clip-path="url(#cJar)" d="M90 160H380V465H90Z" fill="url(#gWarm)" opacity="0" style="mix-blend-mode:soft-light"/></g>
-        <g id="measure" opacity="0"><path d="M252 208.500H262M252 222H262M257 208.500V222" stroke="#62634a" stroke-width="1.200" fill="none"/><text x="268" y="219" class="mm" direction="rtl" text-anchor="end">٦ مم</text></g>
+        <g id="front"><image href="img/jar-front.webp" x="120" y="190" width="230" height="265"/><path id="warm" clip-path="url(#cJar)" d="M90 160H380V465H90Z" fill="url(#gWarm)" opacity="0" style="mix-blend-mode:soft-light"/></g>
+        <g id="measure" opacity="0"><path d="M247 208H257M247 221H257M252 208V221" stroke="#1c100d" stroke-width="1.600"/><path d="M262 176H322V206H262L255 212V200L262 196Z" transform="translate(3 0)" fill="#f5ecdd" stroke="#1c100d" stroke-width="1.600" stroke-linejoin="round"/><text x="295" y="197" class="mm" text-anchor="middle">٦ مم</text></g>
         <circle id="halo" cx="235" cy="180" r="120" fill="url(#gHalo)" opacity="0"/>
         <g id="flame" opacity="0"><g id="flameIn"><g>
 <path d="M16.10 65.27C-0.88 62.59 -2.67 49.18 2.68 36.66C7.16 26.82 16.10 15.20 16.10 0C33.09 20.56 38.45 36.66 32.19 50.97C28.62 59.01 23.25 64.38 16.10 65.27Z" fill="#BBA06B" stroke="#1c100d" stroke-width="1.4" stroke-linejoin="round"/>
