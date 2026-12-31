@@ -75,7 +75,7 @@ function draw() {
   S.lit = litNow = lit; S.night = night;
   el.body.style.filter = night > .02 && lit < .98 ? `brightness(${mix(1, .58, night * (1 - lit)).toFixed(3)})` : 'none';
   el.front.style.filter = el.body.style.filter;
-  el.warm.setAttribute('opacity', (lit * .95).toFixed(3));
+  el.warm.setAttribute('opacity', (lit * .5).toFixed(3));
 
   /* camera */
   const z = span(trim.enter, .15, 1);
@@ -83,11 +83,11 @@ function draw() {
   const close = narrow ? Math.min(W * .0030, H * .00138) : Math.min(H * .00172, W * .00118);
   S.k = mix(base, close, z);
   S.x = narrow ? W * .5 : W * .3;
-  S.y = mix(H * (narrow ? .535 : .5), H * (narrow ? .29 : .375), z);
+  S.y = mix(H * (narrow ? .535 : .545), H * (narrow ? .29 : .375), z);
   rigs.forEach(r => r.setAttribute('transform', `translate(${S.x} ${S.y}) scale(${S.k}) translate(-235 -205)`));
 
   /* the walk: each step of care has its own place in the garden */
-  const hor = H * (narrow ? mix(.7, .505, z) : .7);
+  const hor = H * (narrow ? mix(.7, .505, z) : mix(.8, .7, z));
   const s0 = narrow ? mix(Math.max(W * .00125, H * .00054), Math.max(W * .00125, H * .00064), z) : Math.max(W * .00066, H * .00093);
   const place = (n, o, zoom) => {
     const e = bg[n]; e.style.opacity = o.toFixed(3); e.style.visibility = o < .004 ? 'hidden' : 'visible';
@@ -104,11 +104,13 @@ function draw() {
   place('temple-lit', go2 * (1 - go3) * span(burn.t, .1, .3) * (1 - span(snuff.t, .33, .42)), z2);
   const z3 = mix(.9, .92, go3) + center.t * .06;
   place('pergola-dawn', go3, z3);
-  const gz = (narrow ? clamp((H * .7 - titleEnd - 10) / 775, phone ? W * .00103 : .4, 1.1) : s0 * .92) * (1 + open * .1 + walk * 1.9);
+  /* the gate hangs in the arch of the first garden, so it moves with it and stays open behind us */
+  const gz = s0 * z1;
   el.gate.style.transform = `translate(${S.x}px,${hor}px) scale(${gz})`;
-  el.gate.style.opacity = 1 - span(trim.enter, .4, .8);
-  el.gate.style.visibility = trim.enter > .81 ? 'hidden' : 'visible';
-  stage.style.setProperty('--open', (open * 82).toFixed(2));
+  el.gate.style.opacity = 1 - go2;
+  el.gate.style.filter = `brightness(${mix(.8, 1, day).toFixed(3)})`;
+  el.gate.style.visibility = go2 > .995 ? 'hidden' : 'visible';
+  stage.style.setProperty('--open', (open * 64).toFixed(2));
   stage.style.setProperty('--ax', S.x + 'px'); stage.style.setProperty('--hy', hor + 'px'); stage.style.setProperty('--fy', (S.y - 25 * S.k) + 'px');
   stage.style.setProperty('--bg', go3 > .5 ? '#f0d3c6' : day > .5 && go2 < .5 ? '#dfe4d0' : go2 >= .5 ? '#181b13' : '#1d2017');
   header.style.setProperty('--sky', center.enter >= 1 ? '#f2d8cb' : go3 > .02 ? 'transparent' : day > .98 && go2 < .02 ? '#e2e5d2' : 'transparent');
@@ -151,8 +153,8 @@ function draw() {
   const heroPool = .5 * (1 - toTrim);
   const liquid = burn.enter > 0 ? melt : heroPool;
   const cool = 1 - span(center.t, .7, 1);
-  el.pool.setAttribute('rx', liquid * 85); el.pool.setAttribute('ry', liquid * 20.2); el.pool.setAttribute('opacity', cool);
-  el.poolShine.setAttribute('rx', liquid * 82); el.poolShine.setAttribute('ry', liquid * 19); el.poolShine.setAttribute('opacity', cool * .8);
+  el.pool.setAttribute('rx', liquid * 87); el.pool.setAttribute('ry', liquid * 8.5); el.pool.setAttribute('opacity', cool);
+  el.poolShine.setAttribute('rx', liquid * 84); el.poolShine.setAttribute('ry', liquid * 7.6); el.poolShine.setAttribute('opacity', cool * .8);
   let m = 0; MELT.forEach((r, i) => { if (melt >= r[0]) m = i; });
   if (m !== meltAt) { meltAt = m; el.meltTime.textContent = MELT[m][1]; }
 
