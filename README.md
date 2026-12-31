@@ -6,4 +6,4 @@
 - `css/style.css` الألوان والتخطيط
 - `js/vine.js` غصن هوية خميلة
 - `js/main.js` حركة الأغصان والشمعة والمؤقّت (زمن الذوبان `EDGE` والحد الأعلى `MAX` بالدقائق)
-- `img/` رسمة الشمعة، و `fonts/` خط IBM Plex Sans Arabic
+- `img/` رسمة الشمعة، و `flower.svg` وردة الملصقات، و `fonts/` خط Amiri للعناوين و IBM Plex Sans Arabic للنصوص
