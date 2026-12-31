@@ -66,8 +66,8 @@ a{color:inherit}
 .melt{display:flex;align-items:baseline;gap:.7em;margin-top:.8em}
 .melt b{font:400 1.9em/1.3 Amiri,serif;color:#f0c987}
 
-.hero .pin{padding-bottom:33svh}
-.hero h1{color:var(--cream)}.hero h1 .wordmark{width:min(31vw,520px)}
+.hero .pin{align-items:flex-end;padding-bottom:calc(max(30svh + 9.6vw,43.5svh) + 16px)}
+.hero h1{color:var(--cream)}.hero h1 .wordmark{width:clamp(200px,(100svh - max(30svh + 9.6vw,43.5svh) - 225px)*1.9,min(31vw,520px))}
 .hero p{color:var(--cream)}
 .hero .lead{margin-top:.7em;font-size:1.25em}
 .eyebrow{font-weight:700;font-size:.86em}
@@ -126,7 +126,7 @@ button:hover{background:#581b15;box-shadow:inset 0 0 0 4px #581b15,inset 0 0 0 5
   .copy p{line-height:1.5}
   .note{margin-top:.5em}
   .melt{margin-top:.3em}.melt b{font-size:1.5em}
-  .hero .pin{padding-top:74px;padding-bottom:0}
+  .hero .pin{align-items:flex-start;padding-top:74px;padding-bottom:0}
   .hero .copy{height:calc(100svh - 74px);text-align:center;position:relative}
   .hero h1{margin:0}.hero h1 .wordmark{width:min(58vw,30svh,340px);margin-inline:auto}
   .hero .lower{position:absolute;inset:auto 0 max(4px,env(safe-area-inset-bottom))}
@@ -153,8 +153,7 @@ button:hover{background:#581b15;box-shadow:inset 0 0 0 4px #581b15,inset 0 0 0 5
   .copy{font-size:18px}.copy p{line-height:1.5}
   .copy h2{font-size:clamp(38px,8.4vh,62px);line-height:1.22}
   .pin{padding-bottom:16svh}
-  .hero .pin{padding-bottom:38svh}
-  .hero h1 .wordmark{width:min(29vw,44vh)}.hero .lead{margin-top:.4em}
+  .hero .lead{margin-top:.3em}
   .cue{margin-top:.2em;font-size:1.35em}
 }
 @media (max-width:600px){.bg{width:1000px}#temple-lit{--mx:500px}.frame{width:1000px;left:-500px}}
