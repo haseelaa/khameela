@@ -67,10 +67,10 @@ const vine = VINE.map(([fill, d], i) => {
 const petals = FLOWER.map(([c, d]) => [c, new Path2D(d)]);
 /* where the flowers sit on the sheet: [stem, x, y, size, turn, order] */
 const GARDEN = {
-  hang: [['A', 700, 704, 1.05, .2, 1], ['A', 655, 742, .66, 1.1, 2], ['A', 424, 952, .95, .7, 3], ['A', 556, 1216, 1.12, 0, 4], ['A', 520, 1286, .68, .5, 5], ['B', 246, 768, .9, .4, 3], ['B', 462, 430, .8, .9, 2]],
-  carry: [['A', 418, 962, .92, .3, 2], ['A', 452, 1030, .56, 1, 3], ['A', 552, 1214, .74, .6, 3], ['A', 196, 1498, .82, .1, 5], ['A', 168, 1446, .5, .8, 6], ['B', 262, 762, .86, .5, 2], ['B', 322, 728, .54, 0, 3], ['A', 690, 712, .8, .2, 1]]
+  hang: [['A', 552, 1226, 2.5, 0, 2]],
+  carry: [['A', 462, 1052, 1.9, .3, 1]],
+  near: [['A', 498, 1312, 1.3, .1, 1]]                 /* a phone sees only the hollow of the branch */
 };
-GARDEN.near = [['A', 490, 1320, .6, .4, 2], ['A', 322, 1508, .72, .1, 3], ['A', 290, 1536, .46, .9, 4]];   /* a phone sees only the hollow */
 for (const k in GARDEN) GARDEN[k].forEach(f => f.hold = bind(stems[f[0]], f[1], f[2]));
 
 /* the air: quiet, then a gust that leans everything one way and lets it swing back */
@@ -147,7 +147,7 @@ function vines(now) {
     l.addColorStop(clamp(1 - q), 'transparent'); l.addColorStop(clamp(1.25 - q), '#000'); c.fillStyle = l; c.fillRect(0, 0, W, H);
   }
   c.globalCompositeOperation = 'source-over';
-  bloom(c, GARDEN.hang, hang, B1, .62 * S.v, t, age); bloom(c, narrow ? GARDEN.near : GARDEN.carry, carry, B2, .74 * S.u, t, age);
+  if (!narrow) bloom(c, GARDEN.hang, hang, B1, .62 * S.v, t, age); bloom(c, narrow ? GARDEN.near : GARDEN.carry, carry, B2, .74 * S.u, t, age);
   if (S.night > .02) {                                 /* night on the far flowers, candle light on the near ones */
     c.globalCompositeOperation = 'source-atop';
     const x = S.x, y = S.y - 20 * S.k, o = S.lit * S.night, d = c.createRadialGradient(x, y, 160 * S.k, x, y, 900 * S.k);
